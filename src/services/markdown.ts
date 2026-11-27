@@ -134,6 +134,24 @@ const sizedImage = {
 md.use({
   gfm: true,
   breaks: true,
+  walkTokens(token) {
+    if (token.type !== 'list') return;
+    // Marked makes the whole list loose after one blank separator, but drops
+    // any additional blank lines. Retain those deliberate gaps between sibling
+    // items. Work on parsed items so fences, nesting, tasks, and numbering keep
+    // their normal Markdown meaning. The final item has no following sibling.
+    for (const item of token.items.slice(0, -1)) {
+      const trailing = item.raw.match(/(?:\n[\t ]*)+$/)?.[0] ?? '';
+      const extraLines = Math.max(0, (trailing.match(/\n/g)?.length ?? 0) - 2);
+      if (!extraLines) continue;
+      // Inline sizing also applies in floating previews and HTML/PDF exports.
+      // em is a fallback for older WebKit versions without the lh unit.
+      item.tokens.push({
+        type: 'html', raw: '', block: true,
+        text: `<div class="markdown-list-gap" aria-hidden="true" style="height:${extraLines * 1.5}em;height:${extraLines}lh"></div>`,
+      });
+    }
+  },
   // Disable auto-linking of raw URLs - only explicit [text](url) links should work.
   tokenizer: {
     url() {
